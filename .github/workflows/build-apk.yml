@@ -12,7 +12,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The gate: the app's own checks (analyze + all tests, see verify-app.yml) must pass before anything is built or published.
+  # If they fail, no APK is built, nothing is released, and officers keep the build they already have.
+  verify:
+    uses: ./.github/workflows/verify-app.yml
+    with:
+      ref: main
+    secrets: inherit
+
   build:
+    needs: verify
     runs-on: ubuntu-latest
     # The release step needs write access to push tags and upload assets
     # to THIS repo (the default GITHUB_TOKEN is scoped to the repo the
