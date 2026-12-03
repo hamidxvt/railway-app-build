@@ -55,12 +55,20 @@ jobs:
           [ "$code" -ne 0 ] && echo "Details are hidden because this repo is public. Run 'flutter analyze' locally or open the private repo's PR check."
           exit $code
 
-      - name: Test (summary only)
+      - name: Test (counts only)
         working-directory: source/mobile
         run: |
           set +e
           flutter test > "$RUNNER_TEMP/test.txt" 2>&1
           code=$?
-          tr '\r' '\n' < "$RUNNER_TEMP/test.txt" | grep -E "All tests passed|Some tests failed" | tail -1
-          [ "$code" -ne 0 ] && echo "Details are hidden because this repo is public. Run 'flutter test' locally or open the private repo's PR check."
-          exit $code
+          # The last progress line looks like "00:27 +159: ..." or "00:12 +100 -2: ..."; only the two numbers are printed.
+          last=$(tr '\r' '\n' < "$RUNNER_TEMP/test.txt" | grep -E '^[0-9:]+ \+[0-9]+' | tail -1)
+          passed=$(echo "$last" | grep -oE '\+[0-9]+' | head -1 | tr -d '+')
+          failed=$(echo "$last" | grep -oE ' -[0-9]+' | head -1 | tr -d ' -')
+          echo "tests: ${passed:-0} passed, ${failed:-0} failed (exit $code)"
+          if [ "$code" -ne 0 ]; then
+            echo "Details are hidden because this repo is public. Run 'flutter test' locally or open the private repo's PR check."
+            exit $code
+          fi
+          # A gate that ran no tests must not pass.
+          if [ "${passed:-0}" -lt 1 ]; then echo "::error::No passing tests were counted; refusing to pass."; exit 1; fi
