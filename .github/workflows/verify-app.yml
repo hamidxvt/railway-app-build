@@ -43,10 +43,24 @@ jobs:
         working-directory: source/mobile
         run: flutter pub get
 
-      - name: Analyze
+      # This repo is PUBLIC and its logs are readable by anyone, so these steps print COUNTS ONLY: no file paths, no test names, no
+      # code lines from the private app. The details are in the private repo's own PR check, or run the same command locally.
+      - name: Analyze (counts only)
         working-directory: source/mobile
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > "$RUNNER_TEMP/analyze.txt" 2>&1
+          code=$?
+          echo "analyze: $(grep -cE '^\s*error •' "$RUNNER_TEMP/analyze.txt") errors, $(grep -cE '^\s*warning •' "$RUNNER_TEMP/analyze.txt") warnings, $(grep -cE '^\s*info •' "$RUNNER_TEMP/analyze.txt") infos (exit $code)"
+          [ "$code" -ne 0 ] && echo "Details are hidden because this repo is public. Run 'flutter analyze' locally or open the private repo's PR check."
+          exit $code
 
-      - name: Test
+      - name: Test (summary only)
         working-directory: source/mobile
-        run: flutter test
+        run: |
+          set +e
+          flutter test > "$RUNNER_TEMP/test.txt" 2>&1
+          code=$?
+          tr '\r' '\n' < "$RUNNER_TEMP/test.txt" | grep -E "All tests passed|Some tests failed" | tail -1
+          [ "$code" -ne 0 ] && echo "Details are hidden because this repo is public. Run 'flutter test' locally or open the private repo's PR check."
+          exit $code
