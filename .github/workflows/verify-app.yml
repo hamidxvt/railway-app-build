@@ -1,0 +1,52 @@
+name: Verify app (analyze + tests, no build, no release)
+
+# A check-only run of the SAME checks the beta pipeline runs, using the SAME Flutter version that builds the production APK
+# (see build-apk.yml). It never builds an APK, never touches the signing keys and never publishes a release, so it is safe to
+# run at any time. build-apk.yml will wait for this to pass once it has proven itself here.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or commit of hamidxvt/Bookmark-app to check"
+        required: false
+        default: "main"
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Analyze & test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source (private repo)
+        uses: actions/checkout@v4
+        with:
+          repository: hamidxvt/Bookmark-app
+          ref: ${{ inputs.ref || 'main' }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: source
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: 'stable'
+
+      - name: Get dependencies
+        working-directory: source/mobile
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: source/mobile
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        working-directory: source/mobile
+        run: flutter test
